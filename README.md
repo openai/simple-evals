@@ -132,7 +132,7 @@ pip install pytest blobfile numpy pandas jinja2 requests tqdm openai
 pytest
 ```
 
-The tests import this checkout as the `simple-evals` package, the same layout used by `python -m simple-evals.simple_evals`. `conftest.py` adds the parent directory to `sys.path` so `pytest` works from this directory. Do not use `python -m pytest` here: that puts the checkout first on `sys.path` and shadows the standard library `types` module before tests can load.
+The tests import this checkout as the `simple-evals` package, the same layout used by `python -m simple-evals.simple_evals`. `conftest.py` registers this checkout as that package, so `pytest` works whatever the checkout directory is called. Do not use `python -m pytest` here: that puts the checkout first on `sys.path` and shadows the standard library `types` module before tests can load.
 
 ## Notes
 
