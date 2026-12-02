@@ -125,6 +125,8 @@ python -m simple-evals.simple_evals --model <model_name> --examples <num_example
 ```
 This will launch evaluations through the OpenAI API.
 
+For HealthBench Professional, pass the published `healthbench_professional_eval.jsonl` file to `--healthbench-input-path`. With length adjustment enabled, `score` and the example-level subsets use the mean of the adjusted scores, clipped to the range from 0 to 1. The `overall_score` metric retains the unadjusted benchmark score. [HealthBench Professional dataset](https://huggingface.co/datasets/openai/healthbench-professional)
+
 ## Notes
 
 [^1]:chatgpt system message: "You are ChatGPT, a large language model trained by OpenAI, based on the GPT-4 architecture.\nKnowledge cutoff: 2023-12\nCurrent date: 2024-04-01"

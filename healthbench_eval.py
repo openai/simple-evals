@@ -332,7 +332,22 @@ class HealthBenchEval(Eval):
         with bf.BlobFile(input_path, "rb") as f:
             examples = [json.loads(line) for line in f]
         for example in examples:
-            example["rubrics"] = [RubricItem.from_dict(d) for d in example["rubrics"]]
+            if "rubric_items" in example and "rubrics" not in example:
+                # The published HealthBench Professional dataset uses its own schema.
+                example["prompt_id"] = example["id"]
+                example["prompt"] = example["conversation"]["messages"]
+                example["rubrics"] = [
+                    RubricItem(item["criterion_text"], item["points"], [])
+                    for item in example["rubric_items"]
+                ]
+                example["example_tags"] = [
+                    f"{key}:{example[key]}"
+                    for key in ("use_case", "type", "difficulty", "specialty")
+                ]
+            else:
+                example["rubrics"] = [
+                    RubricItem.from_dict(d) for d in example["rubrics"]
+                ]
 
         rng = random.Random(0)
 
@@ -435,17 +450,19 @@ class HealthBenchEval(Eval):
         metrics = {
             "overall_score": overall_score,
         }
+        score = overall_score
         if self.length_adjustment_center is not None:
             assert self.length_adjustment_penalty_per_500_chars is not None
-            metrics["overall_score_length_adjusted"] = calculate_length_adjusted_score(
+            score = calculate_length_adjusted_score(
                 overall_score,
                 response_text,
                 center=self.length_adjustment_center,
                 penalty_per_500_chars=self.length_adjustment_penalty_per_500_chars,
             )
+            metrics["overall_score_length_adjusted"] = score
 
-        # compute scores for example-level tags)
-        example_tag_scores = {tag: overall_score for tag in example_tags}
+        # compute scores for example-level tags
+        example_tag_scores = {tag: score for tag in example_tags}
         assert len(example_tag_scores) == len(example_tags)  # No duplicates.
         metrics.update(example_tag_scores)
 
@@ -518,7 +535,9 @@ class HealthBenchEval(Eval):
                 )
             )
 
-            score = metrics["overall_score"]
+            score = metrics.get(
+                "overall_score_length_adjusted", metrics["overall_score"]
+            )
 
             # Create HTML for each sample result
             html = common.jinja_env.from_string(
@@ -529,7 +548,7 @@ class HealthBenchEval(Eval):
             ).render(
                 prompt_messages=actual_queried_prompt_messages,
                 next_message=dict(content=response_text, role="assistant"),
-                score=metrics["overall_score"],
+                score=score,
                 extracted_answer=response_text,
             )
 

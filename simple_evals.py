@@ -65,7 +65,8 @@ def main():
         default=None,
         help=(
             "Run the main HealthBench eval from a blobfile-readable JSONL path in "
-            "HealthBench format. This only applies to --eval=healthbench."
+            "HealthBench or HealthBench Professional format. This only applies to "
+            "--eval=healthbench."
         ),
     )
     parser.add_argument(
