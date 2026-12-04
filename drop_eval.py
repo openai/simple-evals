@@ -202,26 +202,6 @@ def answer_json_to_string(answer_json):
     return json.dumps(answer_json_to_strings(answer_json))
 
 
-def normalize(s: str) -> str:
-    """Lower text and remove punctuation, articles and extra whitespace."""
-    s = s.lower()
-    exclude = set(string.punctuation)
-    s = "".join(char for char in s if char not in exclude)
-    s = re.sub(r"\b(a|an|the)\b", " ", s)
-    s = " ".join(s.split())
-    return s
-
-
-def fuzzy_match(s1: str, s2: str) -> bool:
-    s1 = normalize(s1)
-    s2 = normalize(s2)
-
-    if s1 == "" or s2 == "":
-        return s1 == s2
-
-    return s1 in s2 or s2 in s1
-
-
 def drop_metric(sample: str, reference: list[str]) -> Tuple[float, float]:
     em_scores = []
     f1_scores = []
@@ -286,25 +266,17 @@ Think step by step, then write a line of the form "Answer: $ANSWER" at the end o
                     match = re.search(ANSWER_PATTERN, response_text)
                     extracted_answer = match.group(1) if match else response_text
                     em_score, f1_score = drop_metric(extracted_answer, correct_answers)
-                    matches = [
-                        fuzzy_match(extracted_answer, correct_answer)
-                        for correct_answer in correct_answers
-                    ]
-                    extracted_answers = [
-                        extracted_answer for i in range(len(correct_answers)) if matches[i]
-                    ]
-                    score = True in matches
                     html = common.jinja_env.from_string(HTML_JINJA).render(
                         prompt_messages=actual_queried_prompt_messages,
                         next_message=dict(content=extracted_answer, role="assistant"),
-                        score=score,
+                        score=em_score,
                         correct_answer=correct_answers,
-                        extracted_answer=extracted_answers,
+                        extracted_answer=[extracted_answer] if em_score else [],
                     )
                     convo = actual_queried_prompt_messages + [dict(content=extracted_answer, role="assistant")]
                     return SingleEvalResult(
                         html=html,
-                        score=score,
+                        score=em_score,
                         convo=convo,
                         metrics={"em_score": em_score, "f1_score": f1_score},
                     )
