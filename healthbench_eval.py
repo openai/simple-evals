@@ -18,6 +18,7 @@ import json
 import random
 import re
 from collections import defaultdict
+from collections.abc import Mapping
 from datetime import datetime
 from pathlib import Path
 from typing import Literal
@@ -164,6 +165,12 @@ def calculate_length_adjusted_score(
     return score - penalty_per_500_chars * ((len(response_text) - center) / 500.0)
 
 
+def _get_token_detail(details, name: str) -> int | None:
+    if isinstance(details, Mapping):
+        return details.get(name)
+    return getattr(details, name, None)
+
+
 def get_usage_dict(response_usage) -> dict[str, int | None]:
     if response_usage is None:
         return {
@@ -189,13 +196,13 @@ def get_usage_dict(response_usage) -> dict[str, int | None]:
     except AttributeError:
         return {
             "input_tokens": response_usage.prompt_tokens,
-            "input_cached_tokens": response_usage.prompt_tokens_details.cached_tokens
-            if hasattr(response_usage.prompt_tokens_details, "cached_tokens")
-            else response_usage.prompt_tokens_details["cached_tokens"],
+            "input_cached_tokens": _get_token_detail(
+                response_usage.prompt_tokens_details, "cached_tokens"
+            ),
             "output_tokens": response_usage.completion_tokens,
-            "output_reasoning_tokens": response_usage.completion_tokens_details.reasoning_tokens
-            if hasattr(response_usage.completion_tokens_details, "reasoning_tokens")
-            else response_usage.completion_tokens_details["reasoning_tokens"],
+            "output_reasoning_tokens": _get_token_detail(
+                response_usage.completion_tokens_details, "reasoning_tokens"
+            ),
             "total_tokens": response_usage.total_tokens,
         }
 
