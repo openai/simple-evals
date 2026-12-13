@@ -95,6 +95,8 @@ def parse_answer(answer: str, answer_prefix: str) -> str:
 
 
 def score_mgsm(target: str, prediction: str) -> bool:
+    # parse_answer matches Unicode decimal digits, while MGSM targets use ASCII.
+    prediction = "".join(str(int(c)) if c.isdecimal() else c for c in prediction)
     if "." in prediction:
         prediction = prediction.rstrip("0").rstrip(".")
 
