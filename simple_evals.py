@@ -351,6 +351,9 @@ def main():
         num_examples = (
             args.examples if args.examples is not None else (5 if debug_mode else None)
         )
+        # MATH and GPQA only support multiple repeats on the full dataset.
+        default_repeats = 1 if num_examples is not None else 10
+        math_gpqa_repeats = 1 if debug_mode else args.n_repeats or default_repeats
         # Set num_examples = None to reproduce full evals
         match eval_name:
             case "mmlu":
@@ -359,11 +362,11 @@ def main():
                 return MathEval(
                     equality_checker=equality_checker,
                     num_examples=num_examples,
-                    n_repeats=1 if debug_mode else args.n_repeats or 10,
+                    n_repeats=math_gpqa_repeats,
                 )
             case "gpqa":
                 return GPQAEval(
-                    n_repeats=1 if debug_mode else args.n_repeats or 10,
+                    n_repeats=math_gpqa_repeats,
                     num_examples=num_examples,
                 )
             case "mgsm":
