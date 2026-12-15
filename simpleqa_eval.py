@@ -191,6 +191,9 @@ class SimpleQAEval(Eval):
             print(f"Accuracy Given Attempted: {output_d['accuracy_given_attempted']:.3f}")
             print(f"F1 Score: {output_d['f1']:.3f}")
             
-            return common.aggregate_results(results)
+            result = common.aggregate_results(results)
+            assert result.metrics is not None
+            result.metrics.update(output_d)
+            return result
     
 
