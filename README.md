@@ -125,6 +125,17 @@ python -m simple-evals.simple_evals --model <model_name> --examples <num_example
 ```
 This will launch evaluations through the OpenAI API.
 
+## Running the tests
+
+```bash
+pip install pytest blobfile numpy pandas jinja2 requests tqdm openai
+pytest
+```
+
+Run `pytest` from the repository root. The checkout directory can have any name because `conftest.py` registers it as the `simple-evals` package.
+
+If your CI runs pytest through the Python interpreter, install the dependencies in a virtual environment and use `python -I -m pytest` with that environment’s interpreter. Isolated mode keeps the repository root off Python’s initial import path. Without `-I`, the local `types.py` can shadow the standard library’s `types` module before pytest loads `conftest.py`.
+
 ## Notes
 
 [^1]:chatgpt system message: "You are ChatGPT, a large language model trained by OpenAI, based on the GPT-4 architecture.\nKnowledge cutoff: 2023-12\nCurrent date: 2024-04-01"
