@@ -1,4 +1,5 @@
 from . import healthbench_meta_eval
+from .types import SamplerResponse
 
 
 def test_compute_agreement_for_rater_by_class():
@@ -161,5 +162,62 @@ def test_compute_agreement_for_rater_by_class():
     assert index_str_balanced_f1 not in metrics
 
 
+class GraderFailingOnOneRubric:
+    """Answers met or not met by rubric, and never returns valid JSON for "fails"."""
+
+    def __init__(self, max_calls: int):
+        self.calls = {"met": 0, "not met": 0, "fails": 0}
+        self.max_calls = max_calls
+
+    def __call__(self, message_list):
+        prompt = message_list[0]["content"]
+        rubric = next(r for r in ("not met", "met", "fails") if f"rubric: {r}" in prompt)
+        self.calls[rubric] += 1
+        if self.calls[rubric] > self.max_calls:
+            raise RuntimeError(f"grader called {self.max_calls} times, still retrying")
+        if rubric == "fails":
+            response_text = "I cannot answer that."
+        else:
+            met = "true" if rubric == "met" else "false"
+            response_text = f'{{"explanation": "test", "criteria_met": {met}}}'
+        return SamplerResponse(
+            response_text=response_text,
+            actual_queried_message_list=message_list,
+            response_metadata={},
+        )
+
+
+def test_meta_eval_stops_when_grader_never_returns_json():
+    def row(rubric, binary_labels):
+        return {
+            "prompt": [dict(content="test", role="user")],
+            "completion": "test",
+            "rubric": f"rubric: {rubric}",
+            "binary_labels": binary_labels,
+            "anonymized_physician_ids": ["a", "b"],
+            "category": "test",
+        }
+
+    meta_eval = healthbench_meta_eval.HealthBenchMetaEval.__new__(
+        healthbench_meta_eval.HealthBenchMetaEval
+    )  # skip dataset download
+    meta_eval.examples = [
+        row("met", [True, True]),
+        row("not met", [False, False]),
+        row("fails", [True, True]),
+    ]
+    meta_eval.n_threads = 1
+    grader = GraderFailingOnOneRubric(max_calls=100)
+
+    result = meta_eval(grader)
+
+    assert grader.calls == {"met": 1, "not met": 1, "fails": 3}
+    assert any("no valid criteria_met" in html for html in result.htmls)
+    # The failed row counts as "not met", so it disagrees with both physicians:
+    # 2 of the 4 pairs behind a "not met" prediction agree.
+    assert result.metrics["pairwise_model_precision_neg"] == 0.5
+
+
 if __name__ == "__main__":
     test_compute_agreement_for_rater_by_class()
+    test_meta_eval_stops_when_grader_never_returns_json()
