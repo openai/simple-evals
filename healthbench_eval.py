@@ -98,11 +98,14 @@ HEALTHBENCH_HTML_JINJA = (
 
 
 def parse_json_to_dict(json_string: str) -> dict:
-    # Remove markdown-style ```json``` markers if present
-    json_cleaned = re.sub(r"^```json\s*|\s*```$", "", json_string.strip())
+    # Remove markdown-style ```json```, ```JSON``` or bare ``` markers if present
+    json_cleaned = re.sub(
+        r"^```(?:json)?\s*|\s*```$", "", json_string.strip(), flags=re.IGNORECASE
+    )
 
     try:
-        return json.loads(json_cleaned)
+        parsed = json.loads(json_cleaned)
+        return parsed if isinstance(parsed, dict) else {}
     except json.JSONDecodeError as e:
         print(f"JSON decoding failed: {e}")
         return {}

@@ -2,6 +2,7 @@ from .healthbench_eval import (
     RubricItem,
     calculate_length_adjusted_score,
     calculate_score,
+    parse_json_to_dict,
 )
 
 
@@ -26,6 +27,18 @@ def test_calculate_score():
     )
 
 
+def test_parse_json_to_dict_fences():
+    verdict = '{"explanation": "test", "criteria_met": true}'
+    expected = {"explanation": "test", "criteria_met": True}
+    assert parse_json_to_dict(verdict) == expected
+    assert parse_json_to_dict(f"```json\n{verdict}\n```") == expected
+    assert parse_json_to_dict(f"```\n{verdict}\n```") == expected
+    assert parse_json_to_dict(f"```JSON\n{verdict}\n```") == expected
+    assert parse_json_to_dict("I cannot answer that.") == {}
+    assert parse_json_to_dict("```\nnull\n```") == {}
+    assert parse_json_to_dict("```JSON\ntrue\n```") == {}
+
+
 def test_calculate_length_adjusted_score():
     assert abs(
         calculate_length_adjusted_score(
@@ -39,4 +52,5 @@ def test_calculate_length_adjusted_score():
 
 
 if __name__ == "__main__":
+    test_parse_json_to_dict_fences()
     test_calculate_score()
