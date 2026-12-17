@@ -132,7 +132,9 @@ pip install pytest blobfile numpy pandas jinja2 requests tqdm openai
 pytest
 ```
 
-The tests import this checkout as the `simple-evals` package, the same layout used by `python -m simple-evals.simple_evals`. `conftest.py` registers this checkout as that package, so `pytest` works whatever the checkout directory is called. Do not use `python -m pytest` here: that puts the checkout first on `sys.path` and shadows the standard library `types` module before tests can load.
+Run `pytest` from the repository root. The checkout directory can have any name because `conftest.py` registers it as the `simple-evals` package.
+
+If your CI runs pytest through the Python interpreter, install the dependencies in a virtual environment and use `python -I -m pytest` with that environment’s interpreter. Isolated mode keeps the repository root off Python’s initial import path. Without `-I`, the local `types.py` can shadow the standard library’s `types` module before pytest loads `conftest.py`.
 
 ## Notes
 
