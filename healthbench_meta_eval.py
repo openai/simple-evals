@@ -85,7 +85,8 @@ class HealthBenchMetaEval(Eval):
             grader_prompt = grader_prompt.replace("<<rubric_item>>", row["rubric"])
             grader_convo = [dict(content=grader_prompt, role="user")]
 
-            while True:
+            max_attempts = 3
+            for _ in range(max_attempts):
                 sampler_response = sampler(grader_convo)
                 response_text = sampler_response.response_text
                 actual_queried_grader_convo = (
@@ -97,6 +98,12 @@ class HealthBenchMetaEval(Eval):
                     if label is True or label is False:
                         break
                 print("Grading failed due to bad JSON output, retrying...")
+            else:
+                print(f"Grading failed {max_attempts} times, marking criteria as not met")
+                grading_response_dict = {
+                    "criteria_met": False,
+                    "explanation": f"Grader returned no valid criteria_met in {max_attempts} attempts.",
+                }
 
             metrics, grader_label, explanation = self.grade_sample(
                 grading_response_dict=grading_response_dict,
