@@ -23,13 +23,28 @@ CLAUDE_SYSTEM_MESSAGE_LMSYS = (
 # reference: https://github.com/lm-sys/FastChat/blob/7899355ebe32117fdae83985cf8ee476d2f4243f/fastchat/conversation.py#L894
 
 
+def reply_text(message) -> str:
+    """The text blocks of a reply, joined in order.
+
+    A reply can start with a thinking block (current models think without being
+    asked), so content[0] is not always text. Thinking blocks are skipped.
+    """
+    texts = [block.text for block in message.content if block.type == "text"]
+    if not texts:
+        raise ValueError(
+            f"Claude reply has no text block (stop_reason={message.stop_reason!r}, "
+            f"blocks={[block.type for block in message.content]})"
+        )
+    return "".join(texts)
+
+
 class ClaudeCompletionSampler(SamplerBase):
 
     def __init__(
         self,
         model: str,
         system_message: str | None = None,
-        temperature: float = 0.0,  # default in Anthropic example
+        temperature: float | None = None,
         max_tokens: int = 4096,
     ):
         self.client = anthropic.Anthropic()
@@ -69,12 +84,15 @@ class ClaudeCompletionSampler(SamplerBase):
             try:
                 if not common.has_only_user_assistant_messages(message_list):
                     raise ValueError(f"Claude sampler only supports user and assistant messages, got {message_list}")
+                # anthropic>=1.0 no longer takes `temperature` as an argument, and API version
+                # 2026-10-21 (anthropic>=2.0) rejects it on every model, so send it only when set.
+                extra_body = {} if self.temperature is None else {"temperature": self.temperature}
                 if self.system_message:
                     response_message = self.client.messages.create(
                         model=self.model,
                         system=self.system_message,
                         max_tokens=self.max_tokens,
-                        temperature=self.temperature,
+                        extra_body=extra_body,
                         messages=message_list,
                     )
                     claude_input_messages: MessageList = [{"role": "system", "content": self.system_message}] + message_list
@@ -82,11 +100,11 @@ class ClaudeCompletionSampler(SamplerBase):
                     response_message = self.client.messages.create(
                         model=self.model,
                         max_tokens=self.max_tokens,
-                        temperature=self.temperature,
+                        extra_body=extra_body,
                         messages=message_list,
                     )
                     claude_input_messages = message_list
-                response_text = response_message.content[0].text
+                response_text = reply_text(response_message)
                 return SamplerResponse(
                     response_text=response_text,
                     response_metadata={},
