@@ -29,7 +29,7 @@ class ClaudeCompletionSampler(SamplerBase):
         self,
         model: str,
         system_message: str | None = None,
-        temperature: float = 0.0,  # default in Anthropic example
+        temperature: float | None = None,
         max_tokens: int = 4096,
     ):
         self.client = anthropic.Anthropic()
@@ -69,12 +69,15 @@ class ClaudeCompletionSampler(SamplerBase):
             try:
                 if not common.has_only_user_assistant_messages(message_list):
                     raise ValueError(f"Claude sampler only supports user and assistant messages, got {message_list}")
+                # anthropic>=1.0 no longer takes `temperature` as an argument, and API version
+                # 2026-10-21 (anthropic>=2.0) rejects it on every model, so send it only when set.
+                extra_body = {} if self.temperature is None else {"temperature": self.temperature}
                 if self.system_message:
                     response_message = self.client.messages.create(
                         model=self.model,
                         system=self.system_message,
                         max_tokens=self.max_tokens,
-                        temperature=self.temperature,
+                        extra_body=extra_body,
                         messages=message_list,
                     )
                     claude_input_messages: MessageList = [{"role": "system", "content": self.system_message}] + message_list
@@ -82,7 +85,7 @@ class ClaudeCompletionSampler(SamplerBase):
                     response_message = self.client.messages.create(
                         model=self.model,
                         max_tokens=self.max_tokens,
-                        temperature=self.temperature,
+                        extra_body=extra_body,
                         messages=message_list,
                     )
                     claude_input_messages = message_list
