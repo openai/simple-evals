@@ -85,6 +85,8 @@ class ChatCompletionSampler(SamplerBase):
                     response_metadata={"usage": None},
                     actual_queried_message_list=message_list,
                 )
+            except (openai.AuthenticationError, openai.PermissionDeniedError, openai.NotFoundError):
+                raise  # a wrong key, access or model name will not succeed on retry
             except Exception as e:
                 exception_backoff = 2**trial  # expontial back off
                 print(
