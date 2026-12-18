@@ -5,6 +5,7 @@ import openai
 from openai import OpenAI
 
 from ..types import MessageList, SamplerBase, SamplerResponse
+from .bad_request import rejects_a_setting
 
 OPENAI_SYSTEM_MESSAGE_API = "You are a helpful assistant."
 OPENAI_SYSTEM_MESSAGE_CHATGPT = (
@@ -60,15 +61,16 @@ class ChatCompletionSampler(SamplerBase):
             message_list = [
                 self._pack_message("system", self.system_message)
             ] + message_list
+        request = dict(
+            model=self.model,
+            messages=message_list,
+            temperature=self.temperature,
+            max_tokens=self.max_tokens,
+        )
         trial = 0
         while True:
             try:
-                response = self.client.chat.completions.create(
-                    model=self.model,
-                    messages=message_list,
-                    temperature=self.temperature,
-                    max_tokens=self.max_tokens,
-                )
+                response = self.client.chat.completions.create(**request)
                 content = response.choices[0].message.content
                 if content is None:
                     raise ValueError("OpenAI API returned empty response; retrying")
@@ -79,6 +81,8 @@ class ChatCompletionSampler(SamplerBase):
                 )
             # NOTE: BadRequestError is triggered once for MMMU, please uncomment if you are reruning MMMU
             except openai.BadRequestError as e:
+                if rejects_a_setting(e, request):
+                    raise  # fails every example the same way; do not score a stand-in
                 print("Bad Request Error", e)
                 return SamplerResponse(
                     response_text="No response (bad request).",

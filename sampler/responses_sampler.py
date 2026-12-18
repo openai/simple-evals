@@ -6,6 +6,7 @@ import openai
 from openai import OpenAI
 
 from ..types import MessageList, SamplerBase, SamplerResponse
+from .bad_request import rejects_a_setting
 
 
 class ResponsesSampler(SamplerBase):
@@ -57,33 +58,32 @@ class ResponsesSampler(SamplerBase):
             message_list = [
                 self._pack_message("developer", self.system_message)
             ] + message_list
+        if self.reasoning_model:
+            reasoning = (
+                {"effort": self.reasoning_effort}
+                if self.reasoning_effort
+                else None
+            )
+            request = dict(model=self.model, input=message_list, reasoning=reasoning)
+        else:
+            request = dict(
+                model=self.model,
+                input=message_list,
+                temperature=self.temperature,
+                max_output_tokens=self.max_tokens,
+            )
         trial = 0
         while True:
             try:
-                if self.reasoning_model:
-                    reasoning = (
-                        {"effort": self.reasoning_effort}
-                        if self.reasoning_effort
-                        else None
-                    )
-                    response = self.client.responses.create(
-                        model=self.model,
-                        input=message_list,
-                        reasoning=reasoning,
-                    )
-                else:
-                    response = self.client.responses.create(
-                        model=self.model,
-                        input=message_list,
-                        temperature=self.temperature,
-                        max_output_tokens=self.max_tokens,
-                    )
+                response = self.client.responses.create(**request)
                 return SamplerResponse(
                     response_text=response.output_text,
                     response_metadata={"usage": response.usage},
                     actual_queried_message_list=message_list,
                 )
             except openai.BadRequestError as e:
+                if rejects_a_setting(e, request):
+                    raise  # fails every example the same way; do not score a stand-in
                 print("Bad Request Error", e)
                 return SamplerResponse(
                     response_text="",
