@@ -5,6 +5,7 @@ import openai
 from openai import OpenAI
 
 from ..types import MessageList, SamplerBase, SamplerResponse
+from .bad_request import rejects_a_setting
 
 
 class OChatCompletionSampler(SamplerBase):
@@ -47,14 +48,15 @@ class OChatCompletionSampler(SamplerBase):
         return {"role": str(role), "content": content}
 
     def __call__(self, message_list: MessageList) -> SamplerResponse:
+        request = dict(
+            model=self.model,
+            messages=message_list,
+            reasoning_effort=self.reasoning_effort,
+        )
         trial = 0
         while True:
             try:
-                response = self.client.chat.completions.create(
-                    model=self.model,
-                    messages=message_list,
-                    reasoning_effort=self.reasoning_effort,
-                )
+                response = self.client.chat.completions.create(**request)
                 content = response.choices[0].message.content
                 return SamplerResponse(
                     response_text=content,
@@ -63,6 +65,8 @@ class OChatCompletionSampler(SamplerBase):
                 )
             # NOTE: BadRequestError is triggered once for MMMU, please uncomment if you are reruning MMMU
             except openai.BadRequestError as e:
+                if rejects_a_setting(e, request):
+                    raise  # fails every example the same way; do not score a stand-in
                 print("Bad Request Error", e)
                 return SamplerResponse(
                     response_text="",
