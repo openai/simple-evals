@@ -108,7 +108,53 @@ def test_claude_sampler_reads_temperature_at_each_call():
             assert sent == [0.0, 0.7, "not sent"], sent
 
 
+THINKING = {"type": "thinking", "thinking": "Let me work it out.", "signature": "sig"}
+REDACTED_THINKING = {"type": "redacted_thinking", "data": "opaque"}
+
+
+def answer_for(content):
+    with MessagesServer() as server:
+        server.content = content
+        return local_sampler(server)([{"role": "user", "content": "hello"}])
+
+
+@patch.dict(os.environ, LOCAL_ENV)
+def test_claude_sampler_reads_a_text_only_reply():
+    assert answer_for([{"type": "text", "text": "hi"}]).response_text == "hi"
+
+
+@patch.dict(os.environ, LOCAL_ENV)
+def test_claude_sampler_skips_thinking_before_the_text():
+    # A reply where the model thinks starts with a thinking block.
+    content = [THINKING, REDACTED_THINKING, {"type": "text", "text": "Answer: B"}]
+    assert answer_for(content).response_text == "Answer: B"
+
+
+@patch.dict(os.environ, LOCAL_ENV)
+def test_claude_sampler_joins_several_text_blocks_in_order():
+    content = [
+        {"type": "text", "text": "The answer "},
+        THINKING,
+        {"type": "text", "text": "is B."},
+    ]
+    assert answer_for(content).response_text == "The answer is B."
+
+
+@patch.dict(os.environ, LOCAL_ENV)
+def test_claude_sampler_says_so_when_a_reply_has_no_text():
+    try:
+        answer_for([THINKING])
+    except ValueError as e:
+        assert "no text block" in str(e) and "thinking" in str(e), e
+    else:
+        raise AssertionError("a reply with no text block returned an answer")
+
+
 if __name__ == "__main__":
     test_claude_sampler_works_with_installed_anthropic()
     test_claude_sampler_still_sends_an_explicit_temperature()
     test_claude_sampler_reads_temperature_at_each_call()
+    test_claude_sampler_reads_a_text_only_reply()
+    test_claude_sampler_skips_thinking_before_the_text()
+    test_claude_sampler_joins_several_text_blocks_in_order()
+    test_claude_sampler_says_so_when_a_reply_has_no_text()

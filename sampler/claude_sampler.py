@@ -23,6 +23,21 @@ CLAUDE_SYSTEM_MESSAGE_LMSYS = (
 # reference: https://github.com/lm-sys/FastChat/blob/7899355ebe32117fdae83985cf8ee476d2f4243f/fastchat/conversation.py#L894
 
 
+def reply_text(message) -> str:
+    """The text blocks of a reply, joined in order.
+
+    A reply can start with a thinking block (current models think without being
+    asked), so content[0] is not always text. Thinking blocks are skipped.
+    """
+    texts = [block.text for block in message.content if block.type == "text"]
+    if not texts:
+        raise ValueError(
+            f"Claude reply has no text block (stop_reason={message.stop_reason!r}, "
+            f"blocks={[block.type for block in message.content]})"
+        )
+    return "".join(texts)
+
+
 class ClaudeCompletionSampler(SamplerBase):
 
     def __init__(
@@ -89,7 +104,7 @@ class ClaudeCompletionSampler(SamplerBase):
                         messages=message_list,
                     )
                     claude_input_messages = message_list
-                response_text = response_message.content[0].text
+                response_text = reply_text(response_message)
                 return SamplerResponse(
                     response_text=response_text,
                     response_metadata={},
