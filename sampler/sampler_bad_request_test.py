@@ -139,6 +139,23 @@ def test_the_settings_named_are_the_ones_sent():
 
 
 @patch.dict(os.environ, LOCAL_ENV)
+def test_an_effort_left_unset_is_raised_like_one_that_was_set():
+    # With no effort given, the reasoning branch still sends "reasoning": null with
+    # every example, so a 400 naming reasoning.effort fails them all the same way.
+    with BadRequestServer() as server:
+        for effort, sent in [("low", {"effort": "low"}), (None, None)]:
+            sampler = ResponsesSampler(
+                model="test", reasoning_model=True, reasoning_effort=effort
+            )
+            local(sampler, server)
+            for code in ["unsupported_value", None]:
+                raised, _ = call(sampler, server, error("reasoning.effort", code))
+                assert raised is not None, (effort, code)
+                assert len(server.bodies) == 1
+                assert server.bodies[0]["reasoning"] == sent, server.bodies[0]
+
+
+@patch.dict(os.environ, LOCAL_ENV)
 def test_a_bad_example_still_gets_a_stand_in_answer():
     # A 400 about one example's content keeps the existing behavior.
     with BadRequestServer() as server:
@@ -191,6 +208,7 @@ def test_a_prompt_too_long_for_max_tokens_gets_a_stand_in():
 if __name__ == "__main__":
     test_a_setting_the_model_rejects_is_raised()
     test_the_settings_named_are_the_ones_sent()
+    test_an_effort_left_unset_is_raised_like_one_that_was_set()
     test_a_bad_example_still_gets_a_stand_in_answer()
     test_a_setting_this_branch_did_not_send_gets_a_stand_in()
     test_a_prompt_too_long_for_max_tokens_gets_a_stand_in()
