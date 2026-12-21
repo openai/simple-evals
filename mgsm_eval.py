@@ -80,11 +80,29 @@ LANG_TO_ANSWER_PREFIX = {
 }
 
 
-def parse_answer(answer: str, answer_prefix: str) -> str:
+def parse_answer(answer: str, answer_prefix: str, language: str = "en") -> str:
     if answer_prefix not in answer:
         return ""
 
     answer_text = answer.split(answer_prefix)[-1].strip()
+
+    group_separator = {"de": r"\.", "fr": r"[ \u00a0\u202f]"}.get(language)
+    if group_separator:
+        integer = r"\d+"
+        if language == "fr":
+            grouped = rf"\d{{1,3}}(?:{group_separator}\d{{3}}(?!\d))+"
+            integer = rf"(?:{grouped}|\d+)"
+        # Keep malformed explicit no-break groups together for validation.
+        separators = r"[.,\u00a0\u202f]" if language == "fr" else r"[.,]"
+        tokens = re.findall(rf"-?[.,]?{integer}(?:{separators}+\d+)*", answer_text)
+        if not tokens:
+            return ""
+        # Match the legacy last-candidate rule after the final answer prefix.
+        token = tokens[-1]
+        number = rf"-?(?:\d+|\d{{1,3}}(?:{group_separator}\d{{3}})+)(?:,\d+)?"
+        if not re.fullmatch(number, token):
+            return ""
+        answer_text = re.sub(group_separator, "", token).replace(",", ".")
 
     # find all the numbers (including decimals) in the string
     numbers = re.findall(r"\d+\.?\d*", answer_text.replace(",", ""))
@@ -170,7 +188,7 @@ class MGSMEval(Eval):
                 response_text = ""
 
             answer_prefix = LANG_TO_ANSWER_PREFIX[language]
-            extracted_answer = parse_answer(response_text, answer_prefix)
+            extracted_answer = parse_answer(response_text, answer_prefix, language)
 
             score = score_mgsm(correct_answer, extracted_answer)
             html = common.jinja_env.from_string(HTML_JINJA).render(
