@@ -102,7 +102,7 @@ def main():
     }
     print(evals)
     debug_suffix = "_DEBUG" if debug else ""
-    mergekey2resultpath = {}
+    result_paths = {}
     for sampler_name, sampler in samplers.items():
         for eval_name, eval_obj in evals.items():
             result = eval_obj(sampler)
@@ -118,17 +118,15 @@ def main():
             with open(result_filename, "w") as f:
                 f.write(json.dumps(metrics, indent=2))
             print(f"Writing results to {result_filename}")
-            mergekey2resultpath[f"{file_stem}"] = result_filename
+            result_paths[eval_name, sampler_name] = result_filename
     merge_metrics = []
-    for eval_sampler_name, result_filename in mergekey2resultpath.items():
+    for (eval_name, sampler_name), result_filename in result_paths.items():
         try:
             result = json.load(open(result_filename, "r+"))
         except Exception as e:
             print(e, result_filename)
             continue
         result = result.get("f1_score", result.get("score", None))
-        eval_name = eval_sampler_name[: eval_sampler_name.find("_")]
-        sampler_name = eval_sampler_name[eval_sampler_name.find("_") + 1 :]
         merge_metrics.append(
             {"eval_name": eval_name, "sampler_name": sampler_name, "metric": result}
         )
