@@ -14,6 +14,14 @@ def test_mgsm_accepts_equivalent_decimal_digits(lang, answer):
     assert not score_mgsm("43", prediction)
 
 
+def test_mgsm_preserves_sign_of_bengali_answer():
+    prefix = LANG_TO_ANSWER_PREFIX["bn"]
+    prediction = parse_answer(f"{prefix}: -৪২", prefix)
+    assert prediction == "-৪২"
+    assert not score_mgsm("42", prediction)
+    assert score_mgsm("-42", prediction)
+
+
 def test_mgsm_preserves_exact_comparison():
     assert score_mgsm("1,234", "১,২৩৪.০")
     assert score_mgsm("42", "42.00")
