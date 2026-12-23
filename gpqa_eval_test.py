@@ -5,7 +5,10 @@ import pytest
 from .common import ANSWER_PATTERN_MULTICHOICE
 
 
-@pytest.mark.parametrize("response", ["Answer: Carbon dioxide", "Answer: ABC", "Answer: B2"])
+@pytest.mark.parametrize(
+    "response",
+    ["Answer: Carbon dioxide", "Answer: ABC", "Answer: B2", "Answer: C.series", "Answer: C-series"],
+)
 def test_choice_cannot_be_a_word_prefix(response):
     assert re.search(ANSWER_PATTERN_MULTICHOICE, response) is None
 
