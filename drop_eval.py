@@ -255,9 +255,14 @@ class DropEval(Eval):
 
     def __call__(self, sampler: SamplerBase) -> EvalResult:
         rng = random.Random(self.seed)
+        # Draw in input order so worker scheduling cannot change a question's examples.
+        jobs = [
+            (example, rng.sample(self.train_samples, self._train_samples_per_prompt))
+            for example in self.test_samples
+        ]
 
-        def fn(example: dict[str, str]):
-            stuffing = rng.sample(self.train_samples, self._train_samples_per_prompt)
+        def fn(job: tuple[dict[str, str], list[dict[str, str]]]):
+            example, stuffing = job
 
             # prompt = """TASK: Read the provided passage, then identify the correct answer to questions below."""
             prompt = """You will be asked to read a passage and answer a question. Some examples of passages and Q&A are provided below."""
@@ -309,5 +314,5 @@ Think step by step, then write a line of the form "Answer: $ANSWER" at the end o
                         metrics={"em_score": em_score, "f1_score": f1_score},
                     )
 
-        results = common.map_with_progress(fn, self.test_samples)
+        results = common.map_with_progress(fn, jobs)
         return common.aggregate_results(results)
