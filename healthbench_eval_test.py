@@ -1,5 +1,8 @@
+import numpy as np
+
 from .healthbench_eval import (
     RubricItem,
+    _compute_clipped_stats,
     calculate_length_adjusted_score,
     calculate_score,
 )
@@ -36,6 +39,21 @@ def test_calculate_length_adjusted_score():
         )
         - 0.778
     ) < 1e-12
+
+
+def test_bootstrap_std_preserves_clipping_and_random_stream():
+    values = [-2.0, -0.25, 0.5, 1.0, 3.0]
+    reference = np.random.RandomState(42)
+    means = [reference.choice(values, len(values)).mean() for _ in range(1000)]
+    expected = np.std(np.clip(means, 0, 1))
+
+    state = np.random.get_state()
+    try:
+        np.random.seed(42)
+        assert _compute_clipped_stats(values, "bootstrap_std") == expected
+        assert np.random.random() == reference.random()
+    finally:
+        np.random.set_state(state)
 
 
 if __name__ == "__main__":

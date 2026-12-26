@@ -229,11 +229,14 @@ def _compute_clipped_stats(
     elif stat == "n_samples":
         return len(values)
     elif stat == "bootstrap_std":
-        bootstrap_samples = [np.random.choice(values, len(values)) for _ in range(1000)]
+        # Bound temporary storage while drawing the same 1000 resamples in row order.
+        data = np.asarray(values)
+        batch_size = 50
         bootstrap_means = [
-            _compute_clipped_stats(list(s), "mean") for s in bootstrap_samples
+            np.random.choice(data, size=(batch_size, len(data))).mean(axis=1)
+            for _ in range(1000 // batch_size)
         ]
-        return np.std(bootstrap_means)
+        return np.std(np.clip(np.concatenate(bootstrap_means), 0, 1))
     else:
         raise ValueError(f"Unknown {stat =}")
 
