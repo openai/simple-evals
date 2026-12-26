@@ -9,6 +9,7 @@ import json
 import random
 import re
 import string
+from collections import Counter
 from typing import Any, Dict, List, Optional, Set, Tuple, Union
 
 import numpy as np
@@ -161,7 +162,7 @@ def get_drop_metrics(
     predicted_bags = _answer_to_bags(predicted)
     gold_bags = _answer_to_bags(gold)
 
-    if set(predicted_bags[0]) == set(gold_bags[0]) and len(predicted_bags[0]) == len(gold_bags[0]):
+    if Counter(predicted_bags[0]) == Counter(gold_bags[0]):
         exact_match = 1.0
     else:
         exact_match = 0.0
