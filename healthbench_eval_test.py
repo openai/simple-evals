@@ -60,18 +60,18 @@ def test_bootstrap_std_preserves_clipping_and_random_stream():
 
 def test_aggregate_sparse_metrics_preserves_shared_random_stream():
     results = [
-        SingleEvalResult(score=None, metrics={"a": 0.5, "b": -1.0, "c": 0.25}),
-        SingleEvalResult(score=0.0, metrics={"c": 0.75}),
+        SingleEvalResult(score=0.0, metrics={"b": -1.0}),
+        SingleEvalResult(score=None, metrics={"a": 0.5, "c": 0.25}),
         SingleEvalResult(score=0.5, metrics={"b": 2.0}),
-        SingleEvalResult(score=1.0, metrics={"c": 1.25}),
-        SingleEvalResult(score=0.25),
+        SingleEvalResult(score=1.0, metrics={"c": 0.75}),
+        SingleEvalResult(score=0.25, metrics={"c": 1.25}),
     ]
-    # First-seen order matters: each group continues the previous group's draws.
+    # First-seen order differs from sorting by name or sample count.
     groups = {
-        "a": [0.5],
         "b": [-1.0, 2.0],
-        "c": [0.25, 0.75, 1.25],
         "score": [0.0, 0.5, 1.0, 0.25],
+        "a": [0.5],
+        "c": [0.25, 0.75, 1.25],
     }
     reference = np.random.RandomState(42)
     expected = {}
