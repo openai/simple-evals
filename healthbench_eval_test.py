@@ -2,10 +2,12 @@ import numpy as np
 
 from .healthbench_eval import (
     RubricItem,
+    _aggregate_get_clipped_mean,
     _compute_clipped_stats,
     calculate_length_adjusted_score,
     calculate_score,
 )
+from .types import SingleEvalResult
 
 
 def test_calculate_score():
@@ -54,6 +56,41 @@ def test_bootstrap_std_preserves_clipping_and_random_stream():
         assert np.random.random() == reference.random()
     finally:
         np.random.set_state(state)
+
+
+def test_aggregate_sparse_metrics_preserves_shared_random_stream():
+    results = [
+        SingleEvalResult(score=None, metrics={"a": 0.5, "b": -1.0, "c": 0.25}),
+        SingleEvalResult(score=0.0, metrics={"c": 0.75}),
+        SingleEvalResult(score=0.5, metrics={"b": 2.0}),
+        SingleEvalResult(score=1.0, metrics={"c": 1.25}),
+        SingleEvalResult(score=0.25),
+    ]
+    # First-seen order matters: each group continues the previous group's draws.
+    groups = {
+        "a": [0.5],
+        "b": [-1.0, 2.0],
+        "c": [0.25, 0.75, 1.25],
+        "score": [0.0, 0.5, 1.0, 0.25],
+    }
+    reference = np.random.RandomState(42)
+    expected = {}
+    for name, values in groups.items():
+        means = [reference.choice(values, len(values)).mean() for _ in range(1000)]
+        expected[name] = np.clip(np.mean(values), 0, 1)
+        expected[f"{name}:n_samples"] = len(values)
+        expected[f"{name}:bootstrap_std"] = np.std(np.clip(means, 0, 1))
+
+    state = np.random.get_state()
+    try:
+        np.random.seed(42)
+        actual = _aggregate_get_clipped_mean(results)
+        np.testing.assert_equal(np.random.get_state(), reference.get_state())
+    finally:
+        np.random.set_state(state)
+
+    assert actual.score == expected.pop("score")
+    assert actual.metrics == expected
 
 
 if __name__ == "__main__":
