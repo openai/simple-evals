@@ -102,6 +102,8 @@ def main():
     )
 
     args = parser.parse_args()
+    if args.examples is not None and args.examples <= 0:
+        parser.error("--examples must be a positive integer")
     if (
         args.healthbench_input_path is not None
         and args.eval is not None
