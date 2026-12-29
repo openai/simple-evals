@@ -25,8 +25,9 @@ D) {D}
 
 ANSWER_PATTERN_MULTICHOICE = r"(?i)Answer[ \t]*:[ \t]*\$?([A-D])\$?"
 ANSWER_PATTERN = r"(?i)Answer\s*:\s*([^\n]+)"
+# A Latin label may touch CJK text, but must not be the start of a word or code.
 MULTILINGUAL_ANSWER_PATTERN_TEMPLATE = (
-    "(?i){}[ \t]*([A-D]|[أ-د]|[অ]|[ব]|[ড]|[ঢ]|[Ａ]|[Ｂ]|[Ｃ]|[Ｄ])"
+    r"(?i){}[ \t]*([A-DＡ-Ｄ](?![A-ZＡ-Ｚ0-9０-９_])|[أ-د]|[অ]|[ব]|[ড]|[ঢ])"
 )
 # All the different ways "Answer" is written in different languages
 MULTILINGUAL_ANSWER_REGEXES = [
@@ -375,6 +376,8 @@ def normalize_response(response: str) -> str:
 
 
 def normalize_extracted_answer(extracted_answer: str) -> str:
+    # The case-insensitive match preserves the original ASCII or fullwidth case.
+    extracted_answer = extracted_answer.upper()
     return (
         # In arabic these are the letters used for A-D in multiple choice questions
         extracted_answer.replace("أ", " A")
