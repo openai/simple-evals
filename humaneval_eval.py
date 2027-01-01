@@ -49,7 +49,7 @@ class HumanEval(Eval):
         num_examples: int = 250,  # restrict to a subset of the data for debugging
         num_samples_per_task: int = 5,
         ks_passes: list[int] = [1, 2, 5],
-        timeout: int = 120,
+        timeout: float = 3.0,
     ):
         self.seed = 0
         self.examples = read_problems()
@@ -84,7 +84,9 @@ class HumanEval(Eval):
                 find_code(sampler(prompt_messages).response_text)
                 for _ in range(self._num_samples_per_task)
             ]
-            results = evaluate_functional_correctness(sample, completions)
+            results = evaluate_functional_correctness(
+                sample, completions, timeout=self._timeout
+            )
             total = len(results)
             correct = sum(results)
             score = sum(results) / len(results)
