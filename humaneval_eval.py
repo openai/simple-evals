@@ -30,16 +30,14 @@ def evaluate_functional_correctness(
 
     # Check the generated samples against test suites.
     with ThreadPoolExecutor(max_workers=n_workers) as executor:
-        futures = []
+        futures = {}
         for i, completion in enumerate(completions):
             args = (sample, completion, timeout, i)
             future = executor.submit(check_correctness, *args)
-            futures.append(future)
-        results = []
+            futures[future] = i
+        passed = [0] * len(completions)
         for future in as_completed(futures):
-            result = future.result()
-            results.append(result)
-    passed = [int(r["passed"]) for r in results]
+            passed[futures[future]] = int(future.result()["passed"])
     return passed
 
 
